@@ -6,6 +6,7 @@ local.properties
 *.iml
 .idea/
 data/
+dist/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
@@ -20,3 +21,4 @@ secrets.properties
 # OS/editor files
 .DS_Store
 Thumbs.db
+

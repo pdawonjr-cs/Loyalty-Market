@@ -21,6 +21,14 @@ For an existing local database, change the admin password with `node server.js r
 
 The database is created at `data/localmarket.sqlite`. It is ignored by Git. Back it up securely and do not place the live database in a public static hosting folder.
 
+## Public web preview
+
+The repository includes a GitHub Pages workflow for a static, read-only preview. It displays the sample listings; basket contents stay in the visitor's browser, and checkout, vendor applications, and admin tools are disabled. This preview does not need a hosted database and does not accept personal details.
+
+Build the Pages files locally with `npm run build:pages`; the output is written to `dist/`. To publish through GitHub Actions, set the repository's Pages source to **GitHub Actions** in Settings → Pages. Pushes to `main` and manual workflow runs publish the `dist/` preview.
+
+The Node server and SQLite database remain available for local development. Before enabling real orders or vendor applications on a public server, add durable hosted storage and publish a finalized privacy policy with a monitored contact.
+
 ## Admin security
 
 - Admin credentials are checked by the server, not embedded in the browser app.
@@ -50,5 +58,6 @@ The server binds to `127.0.0.1` by default. Put it behind an HTTPS reverse proxy
 - Customer and vendor contact details are stored in SQLite. Define retention and deletion rules, restrict and monitor operator access, protect backups, and publish the final privacy policy before accepting real users.
 - Admin password recovery is a local server operation. Add a controlled recovery process and multi-factor authentication before production use.
 - The sample admin page is not a substitute for a reviewed production security assessment.
+
 
 

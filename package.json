@@ -8,7 +8,9 @@
   },
   "scripts": {
     "start": "node server.js",
+    "build:pages": "node scripts/build-pages.js",
     "admin:create": "node server.js create-admin",
     "admin:reset-password": "node server.js reset-admin-password"
   }
 }
+

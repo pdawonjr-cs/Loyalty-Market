@@ -8,6 +8,7 @@ const categories = [
   { id: 'fashion', name: 'Fashion', icon: '👗' },
   { id: 'home', name: 'Home & living', icon: '🏺' }
 ];
+const STATIC_PREVIEW = window.LOCALMARKET_STATIC_PREVIEW === true;
 
 const loadCart = () => {
   try {
@@ -61,6 +62,9 @@ function showModal(html, wide = false) {
   backdrop.classList.add('open');
   modal.querySelector('input,button,select,textarea')?.focus();
 }
+function showPreviewMessage(title, message) {
+  showModal(`<div class="modal-head"><h2>${esc(title)}</h2><button class="close" data-action="close">×</button></div><p class="modal-sub">${esc(message)}</p><button class="btn btn-primary wide" data-action="close">Got it</button>`);
+}
 function closeModal() {
   backdrop.classList.remove('open');
   modal.innerHTML = '';
@@ -89,6 +93,36 @@ function renderProducts() {
 }
 
 async function loadProducts() {
+  if (STATIC_PREVIEW) {
+    try {
+      const response = await fetch('./seed-products.json', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Sample listings could not be loaded.');
+      const samples = await response.json();
+      products = samples.map(item => ({
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        price: item.price,
+        unit: item.unit,
+        vendor: String(item.sampleVendor || 'Preview seller').replace(/^Preview seller:\s*/i, ''),
+        verified: false,
+        rating: item.rating,
+        reviews: item.reviews,
+        emoji: item.emoji,
+        bg: item.background,
+        badge: item.badge,
+        desc: item.description
+      }));
+      renderProducts();
+      return;
+    } catch {
+      document.getElementById('products').innerHTML = '';
+      document.getElementById('noProducts').hidden = false;
+      document.querySelector('#noProducts strong').textContent = 'Preview is unavailable';
+      document.querySelector('#noProducts').lastChild.textContent = 'Refresh the page and try again.';
+      return;
+    }
+  }
   try {
     const data = await api('/api/products');
     products = data.products;
@@ -128,7 +162,9 @@ function addToCart(id) {
 function openCart() {
   const rows = cart.map(item => ({ ...item, product: products.find(product => product.id === item.id) })).filter(item => item.product);
   const total = rows.reduce((sum, item) => sum + item.product.price * item.qty, 0);
-  showModal(`<div class="modal-head"><div><h2>Your basket</h2><p class="modal-sub">${rows.reduce((sum, item) => sum + item.qty, 0)} item(s)</p></div><button class="close" data-action="close">×</button></div>${rows.length ? `<div class="cart-list">${rows.map(item => `<div class="cart-item"><span class="cart-emoji">${esc(item.product.emoji)}</span><div class="cart-item-info"><b>${esc(item.product.name)}</b><small>${money(item.product.price)} · ${esc(item.product.unit)}</small></div><div class="qty"><button data-action="quantity" data-id="${esc(item.id)}" data-delta="-1">−</button>${item.qty}<button data-action="quantity" data-id="${esc(item.id)}" data-delta="1">+</button></div></div>`).join('')}</div><div class="cart-total"><span>Subtotal</span><span>${money(total)}</span></div><p style="font-size:11px;color:var(--muted)">Delivery is arranged with the vendor and confirmed at checkout.</p><button class="btn btn-primary wide" data-action="checkout">Continue to checkout →</button>` : `<div class="empty"><div style="font-size:38px">🛍️</div><strong>Your basket is waiting</strong>Add something lovely from a local seller.</div><button class="btn btn-primary wide" data-action="close">Keep browsing</button>`}`);
+  const cartNote = STATIC_PREVIEW ? 'Ordering is unavailable in this preview.' : 'Delivery is arranged with the vendor and confirmed at checkout.';
+  const checkoutLabel = STATIC_PREVIEW ? 'Preview only' : 'Continue to checkout →';
+  showModal(`<div class="modal-head"><div><h2>Your basket</h2><p class="modal-sub">${rows.reduce((sum, item) => sum + item.qty, 0)} item(s)</p></div><button class="close" data-action="close">×</button></div>${rows.length ? `<div class="cart-list">${rows.map(item => `<div class="cart-item"><span class="cart-emoji">${esc(item.product.emoji)}</span><div class="cart-item-info"><b>${esc(item.product.name)}</b><small>${money(item.product.price)} · ${esc(item.product.unit)}</small></div><div class="qty"><button data-action="quantity" data-id="${esc(item.id)}" data-delta="-1">−</button>${item.qty}<button data-action="quantity" data-id="${esc(item.id)}" data-delta="1">+</button></div></div>`).join('')}</div><div class="cart-total"><span>Subtotal</span><span>${money(total)}</span></div><p style="font-size:11px;color:var(--muted)">${cartNote}</p><button class="btn btn-primary wide" data-action="checkout">${checkoutLabel}</button>` : `<div class="empty"><div style="font-size:38px">🛍️</div><strong>Your basket is waiting</strong>Add something lovely from a local seller.</div><button class="btn btn-primary wide" data-action="close">Keep browsing</button>`}`);
 }
 function changeQty(id, delta) {
   const item = cart.find(row => row.id === id);
@@ -141,6 +177,7 @@ function changeQty(id, delta) {
   openCart();
 }
 function checkout() {
+  if (STATIC_PREVIEW) return showPreviewMessage('Checkout is not available yet', 'This public preview does not accept orders or collect personal details.');
   if (!cart.length) return;
   const total = cart.reduce((sum, item) => sum + (products.find(product => product.id === item.id)?.price || 0) * item.qty, 0);
   showModal(`<div class="modal-head"><div><h2>Checkout</h2><p class="modal-sub">Your details will be sent to the LocalMarket server to process this order request.</p></div><button class="close" data-action="cart">×</button></div><form data-form="checkout"><div class="field"><label>Your name</label><input required name="name" autocomplete="name" maxlength="100" placeholder="Full name"></div><div class="form-row"><div class="field"><label>Phone number</label><input required name="phone" type="tel" maxlength="40" placeholder="+231 77…"></div><div class="field"><label>Delivery area</label><input required name="area" maxlength="140" placeholder="Paynesville, Monrovia…"></div></div><div class="field"><label>Payment preference</label><select name="payment"><option>Mobile money — confirm with seller</option><option>Cash on delivery — confirm with seller</option></select></div><div class="cart-total"><span>Order total</span><span>${money(total)}</span></div><div class="notice">This submits an order request to the marketplace server. It does not collect payment or arrange delivery.</div><button class="btn btn-primary wide" type="submit">Place order request</button></form>`);
@@ -169,9 +206,11 @@ function openProduct(id) {
   if (!product) return;
   const verification = product.verified ? 'Verified local seller' : 'Preview sample — seller not verified';
   const rating = product.reviews ? `★ ${esc(product.rating)} (${esc(product.reviews)} reviews)` : 'No reviews yet';
-  showModal(`<div class="modal-head"><span class="eyebrow" style="color:var(--green)">${esc(verification)}</span><button class="close" data-action="close">×</button></div><div class="detail-layout"><div class="detail-art" style="background:${esc(product.bg)}">${esc(product.emoji)}</div><div class="detail-copy"><div class="vendor-line">${esc(product.vendor)} · Monrovia</div><h2>${esc(product.name)}</h2><div class="rating">${rating}</div><p>${esc(product.desc)}</p><div class="detail-price">${money(product.price)} <small style="font-size:12px;color:var(--muted);font-weight:500">/ ${esc(product.unit)}</small></div><p style="font-size:12px">Delivery details are confirmed with the vendor after your request.</p><button class="btn btn-primary wide" data-action="add-close" data-id="${esc(product.id)}">Add to basket</button></div></div>`, true);
+  const requestNote = STATIC_PREVIEW ? 'This is a sample listing in the public preview.' : 'Delivery details are confirmed with the vendor after your request.';
+  showModal(`<div class="modal-head"><span class="eyebrow" style="color:var(--green)">${esc(verification)}</span><button class="close" data-action="close">×</button></div><div class="detail-layout"><div class="detail-art" style="background:${esc(product.bg)}">${esc(product.emoji)}</div><div class="detail-copy"><div class="vendor-line">${esc(product.vendor)} · Monrovia</div><h2>${esc(product.name)}</h2><div class="rating">${rating}</div><p>${esc(product.desc)}</p><div class="detail-price">${money(product.price)} <small style="font-size:12px;color:var(--muted);font-weight:500">/ ${esc(product.unit)}</small></div><p style="font-size:12px">${esc(requestNote)}</p><button class="btn btn-primary wide" data-action="add-close" data-id="${esc(product.id)}">Add to basket</button></div></div>`, true);
 }
 function openVendor() {
+  if (STATIC_PREVIEW) return showPreviewMessage('Vendor applications are not available yet', 'This public preview does not accept applications or collect personal details.');
   showModal(`<div class="modal-head"><div><h2>Sell with LocalMarket</h2><p class="modal-sub">Tell us about your business. Our team will review your application.</p></div><button class="close" data-action="close">×</button></div><form data-form="vendor"><div class="field"><label>Business or shop name</label><input name="shop" required maxlength="100" placeholder="Your business name"></div><div class="form-row"><div class="field"><label>Your name</label><input name="owner" required maxlength="100" placeholder="Full name"></div><div class="field"><label>Phone / WhatsApp</label><input name="phone" type="tel" maxlength="40" required placeholder="+231 …"></div></div><div class="form-row"><div class="field"><label>Category</label><select name="category"><option>Fresh produce</option><option>Pantry</option><option>Arts & crafts</option><option>Fashion</option><option>Home & living</option><option>Other</option></select></div><div class="field"><label>Town or community</label><input name="area" maxlength="140" required placeholder="e.g. Monrovia"></div></div><div class="field"><label>What do you sell?</label><textarea name="description" maxlength="1000" required placeholder="Briefly describe your products"></textarea></div><div class="notice">Your application details will be sent to the marketplace server for staff review.</div><button class="btn btn-primary wide" type="submit">Submit vendor application</button></form>`);
 }
 async function submitVendorApplication(form) {
@@ -188,6 +227,7 @@ async function submitVendorApplication(form) {
 }
 
 function openAdmin() {
+  if (STATIC_PREVIEW) return showPreviewMessage('Admin tools are not available in this preview', 'Marketplace management will be available with the full server-backed app.');
   csrfToken = '';
   showModal(`<div class="modal-head"><div><h2>Marketplace admin</h2><p class="modal-sub">Sign in to manage LocalMarket Liberia.</p></div><button class="close" data-action="close">×</button></div><form data-form="admin-login"><div class="field"><label>Admin email</label><input required type="email" name="email" autocomplete="username" maxlength="254" placeholder="Admin email"></div><div class="field"><label>Password</label><input required type="password" name="password" autocomplete="current-password" maxlength="128" placeholder="Enter password"></div><button class="btn btn-primary wide" type="submit">Sign in</button></form><div class="notice">The server stores a one-way password hash and issues a short-lived, HTTP-only session. Create the first admin from the server terminal.</div>`);
 }
@@ -332,4 +372,10 @@ document.getElementById('logo')?.addEventListener('keydown', event => {
 });
 renderCategories();
 updateCartCount();
+if (STATIC_PREVIEW) {
+  document.querySelectorAll('[data-action="admin"]').forEach(control => control.remove());
+  const trustRow = document.querySelector('.trust-row');
+  if (trustRow) trustRow.innerHTML = '<span>✓ Sample listings</span><span>🛒 Cart stays in this browser</span><span>Preview only · no submissions</span>';
+}
 loadProducts();
+
